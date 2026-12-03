@@ -51,9 +51,9 @@ Capture uses a vendored copy of [bash-preexec](https://github.com/rcaloras/bash-
 - **Linux or macOS with bash**, or **Windows 10/11 with PowerShell** (5.1 or 7). zsh and fish are not supported yet.
 - **Python 3.12 or 3.13** and [uv](https://docs.astral.sh/uv/), or Docker
 - **Node.js 20+**, only to build the web UI from source
-- An OpenAI-compatible model server. [LM Studio](https://lmstudio.ai) is the tested setup:
-  - an embedding model, by default `text-embedding-nomic-embed-text-v1.5`
-  - any chat model for descriptions, explanations and `--smart`. Small models work well.
+- A chat model and an embedding model, from either:
+  - **a local server** such as [LM Studio](https://lmstudio.ai) (the tested setup) or [Ollama](https://ollama.com): an embedding model, by default `text-embedding-nomic-embed-text-v1.5`, plus any small chat model for descriptions, explanations and `--smart`
+  - **a cloud provider** (OpenAI, Anthropic, Gemini and others) with an API key. See [Providers](#providers).
 
 ## Installation
 
@@ -155,6 +155,9 @@ Docker notes:
 | `recall init bash\|powershell [--install\|--uninstall]` | Print or install the shell hook |
 | `recall tray` | System-tray app: web UI + background indexer (Windows app; `pip`/`uv` users need the `tray` extra) |
 | `recall reindex` | Re-embed everything, e.g. after changing the embedding model |
+| `recall providers` | List the supported providers and which API keys are set |
+| `recall config show\|set\|unset` | View or change saved settings (the same ones as the web UI's Settings page) |
+| `recall keys set\|remove <provider>` | Save or delete an encrypted API key (prompts, so it stays out of your shell history) |
 | `recall stats` | Counts, failures, pending work, top programs |
 | `recall doctor` | Diagnose configuration and model-server connectivity |
 
@@ -266,6 +269,7 @@ API keys are best kept out of this file: use the environment variables above.
 | Each chat call takes about 50 s | Your model is a thinking model; keep `RECALL_REASONING_EFFORT=none` |
 | New commands don't show up | Run `recall ingest`, or wait. The shell hook ingests every 25 commands, and the web UI ingests every minute. |
 | `shell hook: no commands captured yet` | bash: make sure the `source …/recall.bash` line is in `~/.bashrc`. PowerShell: run `recall init powershell --install`. Then open a new shell. |
+| Windows: the tray icon shows but the browser says connection refused | The web server didn't start. Quit the tray app, then run `recall tray` in a terminal; startup errors print there, because the tray app itself has no console. Also check for a second `WhatDidIRun.exe` in Task Manager, and that nothing else uses port 8765 (`netstat -ano \| findstr 8765`). |
 | Windows: `recall` is not recognized | Open a new terminal after installing (PATH changes only reach new windows) |
 | Windows: running scripts is disabled | Allow your profile to run: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` |
 | Docker: permission errors in the data dir | Set `RECALL_UID`/`RECALL_GID` in `.env` to your `id -u`/`id -g` |
@@ -309,13 +313,13 @@ Releases are automated by [`.github/workflows/release.yml`](.github/workflows/re
 ```bash
 # 1. bump `version` in pyproject.toml, then refresh the lockfile
 uv lock
-git commit -am "Release 0.2.0"
+git commit -am "Release X.Y.Z"
 # 2. tag and push. The tag must match the pyproject version.
-git tag -a v0.2.0 -m "v0.2.0"
-git push origin main v0.2.0
+git tag -a vX.Y.Z -m "vX.Y.Z"
+git push origin main vX.Y.Z
 ```
 
-The workflow runs the tests, builds the wheel and sdist with the web UI bundled, builds the Windows installer, and pushes a multi-arch image to `ghcr.io/vedkcoder/whatdidirun` tagged `0.2.0`, `0.2` and `latest`. It then creates a GitHub Release with generated notes and attaches the wheel, sdist and `setup.exe`. Pull requests run the same tests on Linux and Windows and upload a test installer as the `windows-installer` artifact. To release an existing tag again, open **Actions → Release → Run workflow** and enter the tag.
+The workflow runs the tests, builds the wheel and sdist with the web UI bundled, builds the Windows installer, and pushes a multi-arch image to `ghcr.io/vedkcoder/whatdidirun` tagged with the version (for example `0.2.0`), the minor version (`0.2`) and `latest`. It then creates a GitHub Release with generated notes and attaches the wheel, sdist and `setup.exe`. Pull requests run the same tests on Linux and Windows and upload a test installer as the `windows-installer` artifact. To release an existing tag again, open **Actions → Release → Run workflow** and enter the tag.
 
 ## Contributing
 
