@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api, type Result, type Run } from "../lib/api";
+import { api, historyApi, type Result, type Run } from "../lib/api";
 import { dateTime, duration } from "../lib/format";
 
 interface Props {
@@ -7,16 +7,22 @@ interface Props {
   onClose: () => void;
   onCopy: (cmd: string) => void;
   llmEnabled: boolean;
+  onDeleted: (textId: number) => void;
 }
 
-export function DetailDrawer({ result, onClose, onCopy, llmEnabled }: Props) {
+export function DetailDrawer({ result, onClose, onCopy, llmEnabled, onDeleted }: Props) {
   const [runs, setRuns] = useState<Run[] | null>(null);
   const [explanation, setExplanation] = useState<string | null>(null);
   const [explaining, setExplaining] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   useEffect(() => {
     setRuns(null);
     setExplanation(null);
+    setConfirming(false);
+    setDeleteError(null);
     if (result) api.command(result.text_id).then((d) => setRuns(d.runs)).catch(() => setRuns([]));
   }, [result]);
 
@@ -36,6 +42,20 @@ export function DetailDrawer({ result, onClose, onCopy, llmEnabled }: Props) {
       setExplanation(`⚠ ${(e as Error).message}`);
     } finally {
       setExplaining(false);
+    }
+  };
+
+  const remove = async () => {
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      await historyApi.removeCommand(result.text_id);
+      onDeleted(result.text_id);
+    } catch (e) {
+      setDeleteError((e as Error).message);
+      setConfirming(false);
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -65,7 +85,27 @@ export function DetailDrawer({ result, onClose, onCopy, llmEnabled }: Props) {
             >
               {explaining ? "Explaining…" : "✦ Explain"}
             </button>
+            <div className="ml-auto flex items-center gap-2">
+              {confirming ? (
+                <>
+                  <span className="text-xs text-zinc-500">
+                    Delete this command and its {result.runs} {result.runs === 1 ? "run" : "runs"}?
+                  </span>
+                  <button onClick={remove} disabled={deleting} className="rounded-lg bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50">
+                    {deleting ? "Deleting…" : "Delete"}
+                  </button>
+                  <button onClick={() => setConfirming(false)} disabled={deleting} className="rounded-lg border border-zinc-300 px-3 py-1.5 text-sm font-medium hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-800">
+                    Cancel
+                  </button>
+                </>
+              ) : (
+                <button onClick={() => setConfirming(true)} className="rounded-lg border border-red-300 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50 dark:border-red-900 dark:text-red-400 dark:hover:bg-red-950/40">
+                  Delete
+                </button>
+              )}
+            </div>
           </div>
+          {deleteError && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300">{deleteError}</p>}
           {explanation && (
             <div className="rounded-lg border border-violet-200 bg-violet-50 p-4 text-sm whitespace-pre-wrap dark:border-violet-900 dark:bg-violet-950/30">
               {explanation}

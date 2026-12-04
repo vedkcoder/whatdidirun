@@ -147,7 +147,7 @@ Docker notes:
 |---|---|
 | **Ctrl-G** in bash | Picker pre-filled with the current line; Enter puts the chosen command on your prompt |
 | `recall search <words> [-n 10] [--smart] [--failed] [--repo X] [--json] [-v]` | One-shot search (`-v` shows how the query was interpreted) |
-| `recall tui` | Picker: ↑↓ move, Enter choose, Ctrl-S smart mode, Ctrl-T explain, Esc cancel |
+| `recall tui` | Picker: ↑↓ move, Enter choose, Ctrl-S smart mode, Ctrl-T explain, Ctrl-D (twice) delete, Esc cancel |
 | `recall web [--open] [--host H] [--port P]` | Web UI at http://127.0.0.1:8765: search, filters, run history, explain, stats |
 | `recall explain <cmd>` | Explain a command with the chat model |
 | `recall ingest` | Drain the spool, then describe and embed new commands. Also runs on shell start and every 25 commands. |
@@ -155,6 +155,7 @@ Docker notes:
 | `recall init bash\|powershell [--install\|--uninstall]` | Print or install the shell hook |
 | `recall tray` | System-tray app: web UI + background indexer (Windows app; `pip`/`uv` users need the `tray` extra) |
 | `recall reindex` | Re-embed everything, e.g. after changing the embedding model |
+| `recall forget [words] [--repo X] [--since 7d] [--until D] [--all] [--dry-run] [-y]` | Delete recorded commands (filters combine; shows what will go and asks first). The web UI has the same under Stats → Delete history, and a Delete button on each command |
 | `recall providers` | List the supported providers and which API keys are set |
 | `recall config show\|set\|unset` | View or change saved settings (the same ones as the web UI's Settings page) |
 | `recall keys set\|remove <provider>` | Save or delete an encrypted API key (prompts, so it stays out of your shell history) |
@@ -234,7 +235,7 @@ Settings come from `~/.config/recall/config.toml` (Windows: `%APPDATA%\recall\co
 | `RECALL_SETTINGS_TOKEN` | | Lets the Settings page make changes when the server listens on the network |
 | `RECALL_DATA_DIR` | `~/.local/share/recall` (Windows: `%LOCALAPPDATA%\recall`) | SQLite DB, Chroma directory, spool |
 | `RECALL_WEB_HOST` / `RECALL_WEB_PORT` | `127.0.0.1` / `8765` | Web UI bind address |
-| `RECALL_KEY` | `\C-g` | Picker key binding (shell only) |
+| `RECALL_KEY` | `\C-g` | Picker key bindinSg (shell only) |
 | `RECALL_AUTO_INGEST` / `RECALL_INGEST_EVERY` | `1` / `25` | Background ingest on shell start / every N commands (shell only) |
 
 `ignore_patterns`, a list of regexes, can only be set in the config file. Commands that match any of them are never stored:

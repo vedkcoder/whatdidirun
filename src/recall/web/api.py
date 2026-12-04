@@ -35,7 +35,8 @@ def create_app(cfg: Config, background_indexer: bool = True) -> FastAPI:
         stop.set()
 
     app = FastAPI(title="WhatdidIRun??", docs_url="/api/docs", openapi_url="/api/openapi.json", lifespan=lifespan)
-    searcher = Searcher(cfg, connect(cfg.db_path))
+    db = connect(cfg.db_path)
+    searcher = Searcher(cfg, db)
     lock = threading.Lock()  # one sqlite connection shared across the threadpool
 
     def indexer():
@@ -100,6 +101,10 @@ def create_app(cfg: Config, background_indexer: bool = True) -> FastAPI:
 
     app.include_router(settings_router(cfg, settings_changed))
 
+    from .history_api import router as history_router
+
+    app.include_router(history_router(cfg, db, lock))
+
     @app.get("/api/health")
     def health():
         lm = searcher.lm
@@ -129,9 +134,12 @@ def create_app(cfg: Config, background_indexer: bool = True) -> FastAPI:
         @app.get("/{path:path}", include_in_schema=False)
         def spa(path: str):
             f = (DIST / path).resolve()
+            # index.html names the hashed asset files, so it must be revalidated: otherwise a browser can keep
+            # showing the previous version's page after an upgrade.
+            no_cache = {"Cache-Control": "no-cache"}
             if path and f.is_file() and DIST.resolve() in f.parents:
-                return FileResponse(f)
-            return FileResponse(DIST / "index.html")
+                return FileResponse(f, headers=no_cache)
+            return FileResponse(DIST / "index.html", headers=no_cache)
     else:
         @app.get("/", include_in_schema=False)
         def no_ui():

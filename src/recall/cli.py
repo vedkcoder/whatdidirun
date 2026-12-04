@@ -230,6 +230,62 @@ def reindex() -> None:
 
 
 @app.command()
+def forget(
+    query: Annotated[Optional[list[str]], typer.Argument(help="Delete commands containing these words (exact text, not a semantic search)")] = None,
+    repo: Annotated[Optional[str], typer.Option(help="Only commands run in this git repo")] = None,
+    since: Annotated[Optional[str], typer.Option(help="From this time: 30m, 2h, 7d, 2w or 2026-03-01")] = None,
+    until: Annotated[Optional[str], typer.Option(help="Up to this time (same formats)")] = None,
+    everything: Annotated[bool, typer.Option("--all", help="Delete the whole history")] = False,
+    dry_run: Annotated[bool, typer.Option("--dry-run", help="Show what would be deleted, then stop")] = False,
+    yes: Annotated[bool, typer.Option("--yes", "-y", help="Don't ask for confirmation")] = False,
+) -> None:
+    """Delete recorded commands. Filters combine, so `--repo api --since 7d` means both.
+
+    Examples: recall forget "mysql -p"   |   recall forget --since 1h   |   recall forget --repo old-project   |   recall forget --all
+
+    Imported history files are re-added by `recall import`; edit or remove the source file too if you don't want that.
+    """
+    from . import forget as F
+    from .fmt import ago
+
+    words = " ".join(query or []).strip()
+    try:
+        sel = F.Selector(
+            repo=repo,
+            since=F.parse_when(since) if since else None,
+            until=F.parse_when(until) if until else None,
+            match=words or None,
+            everything=everything,
+        )
+    except ValueError as e:
+        _err(str(e))
+        raise typer.Exit(2)
+    if sel.is_empty():
+        _err("say what to forget: words to match, --repo, --since/--until, or --all")
+        raise typer.Exit(2)
+    if everything and (words or repo or since or until):
+        _err("--all can't be combined with other filters")
+        raise typer.Exit(2)
+
+    cfg, conn = _ctx()
+    found = F.preview(conn, sel)
+    if not found.runs:
+        typer.echo("nothing matches")
+        raise typer.Exit(1)
+    for cmd in found.samples:
+        typer.echo("  " + (cmd if len(cmd) <= 100 else cmd[:97] + "…"))
+    if found.commands > len(found.samples):
+        typer.secho(f"  … and {found.commands - len(found.samples)} more", dim=True)
+    typer.echo(f"{found.runs} run(s) of {found.commands} unique command(s) would be deleted")
+    if dry_run:
+        return
+    if not yes and not typer.confirm("Delete them? This can't be undone", default=False):
+        raise typer.Abort()
+    out = F.delete(conn, cfg, sel)
+    typer.echo(f"deleted {out.runs} run(s), {out.commands} unique command(s)")
+
+
+@app.command()
 def stats() -> None:
     """Summary of what's indexed."""
     from .search import Searcher

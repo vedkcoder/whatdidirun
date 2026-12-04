@@ -212,3 +212,24 @@ export const api = {
     return body.explanation;
   },
 };
+
+export interface HistorySelector {
+  text_ids?: number[];
+  repo?: string;
+  since?: number;
+  until?: number;
+  match?: string;
+  everything?: boolean;
+}
+
+export interface DeleteOutcome {
+  runs: number;
+  commands: number;
+  samples: string[];
+}
+
+export const historyApi = {
+  preview: (sel: HistorySelector) => settingsCall<DeleteOutcome>("POST", "/api/history/preview", sel),
+  remove: (sel: HistorySelector) => settingsCall<DeleteOutcome>("POST", "/api/history/delete", sel),
+  removeCommand: (textId: number) => settingsCall<DeleteOutcome>("DELETE", `/api/history/command/${textId}`),
+};

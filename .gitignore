@@ -8,3 +8,5 @@ src/recall/web/dist/
 *.tsbuildinfo
 .venv/
 build/
+tmp/
+docs/feature-ideas.md

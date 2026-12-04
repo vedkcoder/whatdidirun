@@ -33,6 +33,7 @@ class RecallApp(App[str]):
         Binding("up", "move(-1)", "Up", show=False, priority=True),
         Binding("ctrl+s", "toggle_smart", "Smart (LLM)", priority=True),
         Binding("ctrl+t", "explain", "Explain", priority=True),  # ctrl+e is end-of-line in Input
+        Binding("ctrl+d", "delete", "Delete (press twice)", priority=True),
     ]
 
     def __init__(self, cfg: Config, conn: sqlite3.Connection, query: str = ""):
@@ -42,6 +43,8 @@ class RecallApp(App[str]):
         self.smart = False
         self.results: list[Result] = []
         self._refreshed = False
+        self._pending_delete: int | None = None  # text_id armed by the first Ctrl-D
+        self._restore: int | None = None  # keep the cursor's place after a delete
 
     def compose(self) -> ComposeResult:
         with Vertical():
@@ -86,6 +89,7 @@ class RecallApp(App[str]):
         return get_current_worker().is_cancelled
 
     def _show(self, resp) -> None:
+        self._pending_delete = None
         self.results = resp.results
         ol = self.query_one(OptionList)
         ol.clear_options()
@@ -97,7 +101,8 @@ class RecallApp(App[str]):
             t.append(f"   {meta}", style="dim")
             ol.add_option(Option(t))
         if resp.results:
-            ol.highlighted = 0
+            ol.highlighted = 0 if self._restore is None else min(self._restore, len(resp.results) - 1)
+        self._restore = None
         bits = [resp.mode + (" + llm" if self.smart else "") + ("" if self.searcher.vectors_ready else " (loading semantic index…)")]
         if resp.notes:
             bits.append("filters: " + ", ".join(resp.notes))
@@ -110,6 +115,7 @@ class RecallApp(App[str]):
         return self.results[idx] if idx is not None and idx < len(self.results) else None
 
     def action_move(self, delta: int) -> None:
+        self._pending_delete = None
         ol = self.query_one(OptionList)
         if ol.option_count:
             ol.highlighted = max(0, min(ol.option_count - 1, (ol.highlighted or 0) + delta))
@@ -124,6 +130,23 @@ class RecallApp(App[str]):
 
     def action_quit_empty(self) -> None:
         self.exit(None)
+
+    def action_delete(self) -> None:
+        r = self._current()
+        if r is None:
+            return
+        if self._pending_delete != r.text_id:
+            self._pending_delete = r.text_id
+            runs = f"{r.runs} runs" if r.runs > 1 else "1 run"
+            self.notify(f"Ctrl-D again to delete this command and its {runs}. Moving or typing cancels.", severity="warning", timeout=4)
+            return
+        self._pending_delete = None
+        from ..forget import Selector, delete
+
+        delete(self.searcher.conn, self.searcher.cfg, Selector(text_ids=[r.text_id]))
+        self.notify("Deleted")
+        self._restore = self.query_one(OptionList).highlighted
+        self.run_search(self.query_one(Input).value, debounce=False)
 
     def action_toggle_smart(self) -> None:
         self.smart = not self.smart
