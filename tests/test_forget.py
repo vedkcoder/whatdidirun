@@ -109,3 +109,28 @@ def test_index_is_not_cached(cfg, tmp_path, monkeypatch):
     monkeypatch.setattr(api, "DIST", dist)
     c = TestClient(api.create_app(cfg, background_indexer=False))
     assert c.get("/").headers["cache-control"] == "no-cache"
+
+
+def test_tui_delete_needs_two_presses(cfg, conn, fake_lm):
+    import asyncio
+
+    from recall.tui.app import RecallApp
+
+    add(conn, "mysql -p hunter2", ago=30)
+    add(conn, "ls -la", ago=10)
+    conn.commit()
+
+    async def go():
+        app = RecallApp(cfg, conn, "")
+        async with app.run_test() as pilot:
+            await pilot.pause(0.6)
+            first = app.results[0].cmd
+            await pilot.press("ctrl+d")
+            await pilot.pause(0.1)
+            assert count(conn, "commands") == 2  # armed only
+            await pilot.press("ctrl+d")
+            await pilot.pause(0.6)
+            assert count(conn, "commands") == 1
+            assert first not in [r.cmd for r in app.results]
+
+    asyncio.run(go())
