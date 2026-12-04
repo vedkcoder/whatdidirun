@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { DeleteHistory } from "./DeleteHistory";
 import { api, type Stats as StatsData } from "../lib/api";
 
 function Card({ label, value, tone }: { label: string; value: number | string; tone?: string }) {
@@ -34,8 +35,9 @@ function BarList({ title, items, mono }: { title: string; items: { name: string;
 export function Stats() {
   const [data, setData] = useState<StatsData | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const load = () => api.stats().then(setData).catch((e) => setError(String(e)));
   useEffect(() => {
-    api.stats().then(setData).catch((e) => setError(String(e)));
+    load();
   }, []);
 
   if (error) return <p className="text-sm text-red-600">{error}</p>;
@@ -70,6 +72,7 @@ export function Stats() {
         <BarList title="Top repos" items={data.top_repos} />
       </div>
       <BarList title="Most failing commands" items={data.top_failing.map((f) => ({ name: f.cmd, count: f.count }))} mono />
+      <DeleteHistory onDeleted={load} />
     </div>
   );
 }

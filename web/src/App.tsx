@@ -84,6 +84,15 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
 
+  const onDeleted = useCallback((textId: number) => {
+    setOpen(null);
+    setResp((r) => (r ? { ...r, results: r.results.filter((x) => x.text_id !== textId) } : r));
+    setSelected(0);
+    api.facets().then((f) => setRepos(f.repos)).catch(() => {});
+    setToast("Deleted");
+    setTimeout(() => setToast(null), 1500);
+  }, []);
+
   const results = resp?.results ?? [];
   const onInputKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "ArrowDown") {
@@ -168,7 +177,7 @@ export default function App() {
         </main>
       )}
 
-      <DetailDrawer result={open} onClose={() => setOpen(null)} onCopy={copy} llmEnabled={health?.llm_enabled ?? true} />
+      <DetailDrawer result={open} onClose={() => setOpen(null)} onCopy={copy} llmEnabled={health?.llm_enabled ?? true} onDeleted={onDeleted} />
       {toast && (
         <div className="fixed bottom-6 left-1/2 z-30 -translate-x-1/2 rounded-lg bg-zinc-900 px-3 py-2 text-sm text-white shadow-lg dark:bg-zinc-100 dark:text-zinc-900">
           {toast}

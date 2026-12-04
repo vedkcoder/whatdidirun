@@ -35,7 +35,8 @@ def create_app(cfg: Config, background_indexer: bool = True) -> FastAPI:
         stop.set()
 
     app = FastAPI(title="WhatdidIRun??", docs_url="/api/docs", openapi_url="/api/openapi.json", lifespan=lifespan)
-    searcher = Searcher(cfg, connect(cfg.db_path))
+    db = connect(cfg.db_path)
+    searcher = Searcher(cfg, db)
     lock = threading.Lock()  # one sqlite connection shared across the threadpool
 
     def indexer():
@@ -91,6 +92,10 @@ def create_app(cfg: Config, background_indexer: bool = True) -> FastAPI:
         with lock:
             repos, _dirs = searcher.known_locations()
         return {"repos": sorted(repos, key=str.lower)}
+
+    from .history_api import router as history_router
+
+    app.include_router(history_router(cfg, db, lock))
 
     @app.get("/api/health")
     def health():

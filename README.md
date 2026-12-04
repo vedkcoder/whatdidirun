@@ -152,6 +152,7 @@ Docker notes:
 | `recall init bash\|powershell [--install\|--uninstall]` | Print or install the shell hook |
 | `recall tray` | System-tray app: web UI + background indexer (Windows app; `pip`/`uv` users need the `tray` extra) |
 | `recall reindex` | Re-embed everything, e.g. after changing the embedding model |
+| `recall forget [words] [--repo X] [--since 7d] [--until D] [--all] [--dry-run] [-y]` | Delete recorded commands (filters combine; shows what will go and asks first). The web UI has the same under Stats → Delete history, and a Delete button on each command |
 | `recall stats` | Counts, failures, pending work, top programs |
 | `recall doctor` | Diagnose configuration and model-server connectivity |
 

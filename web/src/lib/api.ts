@@ -95,3 +95,34 @@ export const api = {
     return body.explanation;
   },
 };
+
+export interface HistorySelector {
+  text_ids?: number[];
+  repo?: string;
+  since?: number;
+  until?: number;
+  match?: string;
+  everything?: boolean;
+}
+
+export interface DeleteOutcome {
+  runs: number;
+  commands: number;
+  samples: string[];
+}
+
+/** Deletion endpoints need this header (the server uses it to refuse cross-site requests). */
+async function historyCall<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const headers: Record<string, string> = { "X-Recall-Request": "1" };
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  const res = await fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(typeof data?.detail === "string" ? data.detail : `${res.status} ${res.statusText}`);
+  return data as T;
+}
+
+export const historyApi = {
+  preview: (sel: HistorySelector) => historyCall<DeleteOutcome>("POST", "/api/history/preview", sel),
+  remove: (sel: HistorySelector) => historyCall<DeleteOutcome>("POST", "/api/history/delete", sel),
+  removeCommand: (textId: number) => historyCall<DeleteOutcome>("DELETE", `/api/history/command/${textId}`),
+};
