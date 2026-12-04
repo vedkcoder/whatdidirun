@@ -134,9 +134,12 @@ def create_app(cfg: Config, background_indexer: bool = True) -> FastAPI:
         @app.get("/{path:path}", include_in_schema=False)
         def spa(path: str):
             f = (DIST / path).resolve()
+            # index.html names the hashed asset files, so it must be revalidated: otherwise a browser can keep
+            # showing the previous version's page after an upgrade.
+            no_cache = {"Cache-Control": "no-cache"}
             if path and f.is_file() and DIST.resolve() in f.parents:
-                return FileResponse(f)
-            return FileResponse(DIST / "index.html")
+                return FileResponse(f, headers=no_cache)
+            return FileResponse(DIST / "index.html", headers=no_cache)
     else:
         @app.get("/", include_in_schema=False)
         def no_ui():

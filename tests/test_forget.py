@@ -96,3 +96,16 @@ def test_api_guard_and_delete(filled, cfg):
     tid = filled.execute("SELECT text_id FROM cmd_texts WHERE cmd LIKE 'mysql%'").fetchone()[0]
     assert c.delete(f"/api/history/command/{tid}", headers=h).status_code == 200
     assert c.delete(f"/api/history/command/{tid}", headers=h).status_code == 404
+
+
+def test_index_is_not_cached(cfg, tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from recall.web import api
+
+    dist = tmp_path / "dist"
+    (dist / "assets").mkdir(parents=True)
+    (dist / "index.html").write_text("<html></html>")
+    monkeypatch.setattr(api, "DIST", dist)
+    c = TestClient(api.create_app(cfg, background_indexer=False))
+    assert c.get("/").headers["cache-control"] == "no-cache"
