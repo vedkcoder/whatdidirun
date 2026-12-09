@@ -1,6 +1,6 @@
 [project]
 name = "whatdidirun"
-version = "0.3.0"
+version = "0.4.0"
 description = "Index your terminal commands and search them in natural language, with your choice of AI provider (local or cloud)"
 readme = "README.md"
 license = "MIT"
