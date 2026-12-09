@@ -148,6 +148,7 @@ Docker notes:
 | **Ctrl-G** in bash | Picker pre-filled with the current line; Enter puts the chosen command on your prompt |
 | `recall search <words> [-n 10] [--smart] [--failed] [--repo X] [--json] [-v]` | One-shot search (`-v` shows how the query was interpreted) |
 | `recall tui` | Picker: ↑↓ move, Enter choose, Ctrl-S smart mode, Ctrl-T explain, Ctrl-D (twice) delete, Esc cancel |
+| `/` commands in the picker | Type `/` for a command list (Tab completes): `/stats`, `/settings`, `/set <key> <value>`, `/unset <key>`, `/providers`, `/key [provider]` (masked key entry; `/key rm <provider>` deletes), `/help`, `/quit`. Same saved settings and encrypted keys as `recall config` and the web UI. Esc leaves command mode |
 | `recall web [--open] [--host H] [--port P]` | Web UI at http://127.0.0.1:8765: search, filters, run history, explain, stats |
 | `recall explain <cmd>` | Explain a command with the chat model |
 | `recall ingest` | Drain the spool, then describe and embed new commands. Also runs on shell start and every 25 commands. |
