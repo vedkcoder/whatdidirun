@@ -35,10 +35,17 @@ export default function App() {
   const [repos, setRepos] = useState<string[]>([]);
   const [health, setHealth] = useState<Health | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [bannerHidden, setBannerHidden] = useState(false);
+  const [retrying, setRetrying] = useState(false);
   const input = useRef<HTMLInputElement>(null);
 
   const refreshHealth = useCallback(() => {
     api.health().then(setHealth).catch(() => {});
+  }, []);
+
+  const retryHealth = useCallback(() => {
+    setRetrying(true);
+    api.health().then(setHealth).catch(() => {}).finally(() => setRetrying(false));
   }, []);
 
   useEffect(() => {
@@ -160,6 +167,31 @@ export default function App() {
           )}
         </nav>
       </header>
+
+      {health && !(health.embed_ok ?? health.lmstudio) && !bannerHidden && tab !== "settings" && (
+        <div role="alert" className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+          <span>
+            Can't reach {health.embed_provider ?? "the model server"}
+            {health.base_url ? (
+              <>
+                {" "}at <span className="font-mono text-xs">{health.base_url}</span>
+              </>
+            ) : null}
+            . Search still works, but by keyword only.
+          </span>
+          <span className="ml-auto flex items-center gap-3">
+            <button type="button" className="font-medium underline" onClick={() => setTab("settings")}>
+              Open Settings
+            </button>
+            <button type="button" className="font-medium underline disabled:opacity-50" disabled={retrying} onClick={retryHealth}>
+              {retrying ? "Checking…" : "Retry"}
+            </button>
+            <button type="button" aria-label="Dismiss" className="text-amber-700 hover:text-amber-900 dark:text-amber-300" onClick={() => setBannerHidden(true)}>
+              ✕
+            </button>
+          </span>
+        </div>
+      )}
 
       {tab === "settings" ? (
         <Settings onSaved={refreshHealth} />

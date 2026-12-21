@@ -162,6 +162,7 @@ export const settingsApi = {
     settingsCall<{ api_key: string }>("POST", `/api/settings/keys/${encodeURIComponent(provider)}/reveal`),
   models: (provider: string, opts: { base_url?: string; api_key?: string } = {}) =>
     settingsCall<{ models: string[] }>("POST", `/api/providers/${encodeURIComponent(provider)}/models`, opts),
+  detect: () => settingsCall<{ servers: DetectedServer[] }>("POST", "/api/providers/detect"),
   test: (body: { kind: "chat" | "embed"; provider: string; model?: string; base_url?: string; api_key?: string }) =>
     settingsCall<TestResult>("POST", "/api/settings/test", body),
   addCustom: (body: { label: string; base_url: string; embeddings: boolean; api_key?: string }) =>
@@ -170,6 +171,15 @@ export const settingsApi = {
     settingsCall<{ ok: boolean }>("PUT", `/api/settings/custom/${encodeURIComponent(id)}`, body),
   removeCustom: (id: string) => settingsCall<{ ok: boolean }>("DELETE", `/api/settings/custom/${encodeURIComponent(id)}`),
 };
+
+export interface DetectedServer {
+  provider: string;
+  label: string;
+  reachable: boolean;
+  base_url: string;
+  models: number;
+  error: string;
+}
 
 export interface SearchParams {
   q: string;

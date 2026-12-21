@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { setSettingsToken, settingsApi, type ProviderView, type SettingsData, type TestResult } from "../lib/api";
+import { setSettingsToken, settingsApi, type DetectedServer, type ProviderView, type SettingsData, type TestResult } from "../lib/api";
 import {
   changedValues,
   chatProviders,
@@ -86,6 +86,7 @@ function ModelPicker({
   lockedProvider,
   lockedModel,
   disabled,
+  onChanged,
 }: {
   kind: "chat" | "embed";
   providers: ProviderView[];
@@ -96,6 +97,7 @@ function ModelPicker({
   lockedProvider: boolean;
   lockedModel: boolean;
   disabled: boolean;
+  onChanged: () => void;
 }) {
   const [models, setModels] = useState<string[]>([]);
   const [modelsError, setModelsError] = useState<string | null>(null);
@@ -115,7 +117,7 @@ function ModelPicker({
     return () => {
       live = false;
     };
-  }, [provider, kind, info?.key.set]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [provider, kind, info?.key.set, info?.base_url.value]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const placeholder =
     kind === "embed"
@@ -155,6 +157,9 @@ function ModelPicker({
           ))}
         </datalist>
       </Field>
+      {info?.local && (
+        <AddressRow p={info} writable={!disabled} onChanged={onChanged} onUse={(id) => id !== provider && onProvider(id)} />
+      )}
       <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
         <button
           type="button"
@@ -180,6 +185,110 @@ function ModelPicker({
         ) : null}
         <TestLine result={test} />
       </div>
+    </div>
+  );
+}
+
+/** The server address for a local provider (LM Studio, Ollama), with a Detect button. Saves on its own, like the key rows. */
+function AddressRow({ p, writable, onChanged, onUse }: { p: ProviderView; writable: boolean; onChanged: () => void; onUse: (provider: string) => void }) {
+  const saved = p.base_url.source === "settings" ? p.base_url.value : "";
+  const [url, setUrl] = useState(saved);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [found, setFound] = useState<DetectedServer[] | null>(null);
+  const locked = p.base_url.source === "env";
+
+  useEffect(() => {
+    setUrl(saved);
+    setFound(null);
+    setErr(null);
+  }, [p.id, saved]);
+
+  const save = async (value: string) => {
+    setBusy(true);
+    setErr(null);
+    try {
+      await settingsApi.save({ [`provider.${p.id}.base_url`]: value.trim() || null });
+      onChanged();
+    } catch (e) {
+      setErr(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const detect = async () => {
+    setBusy(true);
+    setErr(null);
+    try {
+      setFound((await settingsApi.detect()).servers);
+    } catch (e) {
+      setErr(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="sm:col-span-2">
+      <Field label={`${p.label} address`} locked={locked}>
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            className={`${input} max-w-sm flex-1`}
+            placeholder={p.default_base_url}
+            value={url}
+            disabled={!writable || locked}
+            onChange={(e) => setUrl(e.target.value)}
+            spellCheck={false}
+          />
+          {writable && !locked && (
+            <>
+              <button type="button" className={btn} disabled={busy || url.trim() === saved} onClick={() => save(url)}>
+                {url.trim() ? "Save address" : "Use default"}
+              </button>
+              <button type="button" className={btn} disabled={busy} onClick={detect}>
+                Detect
+              </button>
+            </>
+          )}
+        </div>
+      </Field>
+      <p className="mt-1 text-xs text-zinc-500">
+        Using <span className="font-mono">{p.base_url.value || "nothing"}</span> ({sourceLabel(p.base_url.source)})
+      </p>
+      {found && (
+        <ul className="mt-2 space-y-1 text-xs">
+          {found.map((s) => (
+            <li key={s.provider} className="flex flex-wrap items-center gap-2">
+              {s.reachable ? (
+                <span className="text-emerald-700 dark:text-emerald-400">
+                  ✓ {s.label} at <span className="font-mono">{s.base_url}</span> ({s.models} {s.models === 1 ? "model" : "models"})
+                </span>
+              ) : (
+                <span className="text-zinc-500">✗ {s.label} not found at {s.base_url}</span>
+              )}
+              {s.reachable && writable && (
+                <button
+                  type="button"
+                  className="font-medium text-emerald-700 hover:underline dark:text-emerald-400"
+                  onClick={async () => {
+                    if (s.provider === p.id) {
+                      setUrl(s.base_url);
+                      await save(s.base_url);
+                    } else {
+                      onUse(s.provider);
+                    }
+                    setFound(null);
+                  }}
+                >
+                  {s.provider === p.id ? "Use this address" : `Switch to ${s.label}`}
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {err && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{err}</p>}
     </div>
   );
 }
@@ -493,6 +602,7 @@ export function Settings({ onSaved }: { onSaved?: () => void }) {
           lockedProvider={v.chat_provider.source === "env"}
           lockedModel={v.chat_model.source === "env"}
           disabled={!writable}
+          onChanged={() => load(true)}
         />
         {(chatInfo?.local || chatInfo?.custom) && (
           <Field label="Reasoning effort" locked={v.reasoning_effort.source === "env"}>
@@ -518,6 +628,7 @@ export function Settings({ onSaved }: { onSaved?: () => void }) {
           lockedProvider={v.embed_provider.source === "env"}
           lockedModel={v.embed_model.source === "env"}
           disabled={!writable}
+          onChanged={() => load(true)}
         />
         {reembed && (
           <div className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
