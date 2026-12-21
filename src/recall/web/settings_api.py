@@ -224,6 +224,30 @@ def router(cfg: Config, on_change) -> APIRouter:
         except (ProviderError, ValueError) as e:
             raise HTTPException(502, str(e)) from e
 
+    @api.post("/providers/detect", dependencies=[Depends(read)])
+    def detect():
+        """Probe the local model servers (LM Studio, Ollama) at their configured and default addresses."""
+        found = []
+        for p in all_providers():
+            if not p.local:
+                continue
+            candidates = []
+            for url in (R.base_url(cfg, p.id, store).value, p.base_url):
+                if url and url not in candidates:
+                    candidates.append(url)
+            result = {"provider": p.id, "label": p.label, "reachable": False, "base_url": candidates[0] if candidates else "", "models": 0, "error": ""}
+            for url in candidates:
+                try:
+                    spec = R.spec_for(cfg, overlay(p.id, url, ""), p.id, "x", "chat")
+                    models = make_adapter(spec).models(timeout=2)
+                except (ProviderError, ValueError) as e:
+                    result["error"] = str(e)
+                    continue
+                result.update(reachable=True, base_url=url, models=len(models), error="")
+                break
+            found.append(result)
+        return {"servers": found}
+
     @api.post("/settings/test", dependencies=[Depends(read)])
     def test(body: TestIn):
         if body.kind not in ("chat", "embed"):

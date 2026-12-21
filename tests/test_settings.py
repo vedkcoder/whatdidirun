@@ -228,6 +228,24 @@ def test_test_button_and_models_against_fake_provider(client):
         srv.close()
 
 
+def test_detect_finds_local_servers_at_the_saved_address(client):
+    from test_providers import FakeServer
+
+    srv = FakeServer()
+    try:
+        srv.routes[("GET", "/v1/models")] = [(200, {"data": [{"id": "embed-a"}, {"id": "chat-b"}]})]
+        assert client.put("/api/settings", json={"values": {"provider.lmstudio.base_url": srv.url + "/v1"}}, headers=H).status_code == 200
+        servers = {s["provider"]: s for s in client.post("/api/providers/detect", headers=H).json()["servers"]}
+        assert set(servers) == {"lmstudio", "ollama"}
+        assert servers["lmstudio"]["reachable"] and servers["lmstudio"]["models"] == 2
+        assert servers["lmstudio"]["base_url"] == srv.url + "/v1"
+    finally:
+        srv.close()
+    # Nothing is listening any more: reported as unreachable, with the reason.
+    again = {s["provider"]: s for s in client.post("/api/providers/detect", headers=H).json()["servers"]}
+    assert again["lmstudio"]["reachable"] is False and again["lmstudio"]["error"]
+
+
 def test_test_button_reports_missing_key(client):
     r = client.post("/api/settings/test", json={"kind": "chat", "provider": "openai", "model": "gpt-x"}, headers=H).json()
     assert r["ok"] is False and "No API key for OpenAI" in r["error"]
